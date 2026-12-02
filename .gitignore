@@ -1,0 +1,20 @@
+# 비밀 정보
+.env
+
+# 가상환경, 캐시
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# 데이터 (PDF 원문과 그로부터 만든 인덱스)
+pdfs/
+test/
+index/
+index_test/
+*.pdf
+
+# 편집기, OS
+.vscode/
+.idea/
+.DS_Store
