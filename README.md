@@ -32,6 +32,18 @@ streamlit run app.py
 
 다른 인덱스 폴더를 쓰려면 환경 변수 `PDFRAG_INDEX`로 지정한다. 로그인 기능이 없으므로 사내망에서만 쓴다.
 
+### GitHub Issue 로 질문
+
+Issue 제목을 `[ask] 질문`으로 쓰거나, 댓글을 `/ask 질문`으로 쓰면 GitHub Actions가 답변을 댓글로 단다 (`.github/workflows/ask.yml`, `ask_issue.py`). 저장소 소유자, 조직 구성원, 콜래보레이터의 글에만 반응하고, 질문마다 따로 처리한다 (이전 대화 맥락 없음). 그림은 이름만 표시된다.
+
+준비 (한 번):
+
+1. `bash pack_index.sh` 로 `index.tar.gz`를 만들어 Release `index-data`에 올린다 (gh CLI가 있으면 자동 업로드).
+2. Settings > Secrets and variables > Actions 에 `OPENAI_API_KEY`를 등록한다.
+3. 워크플로 파일이 기본 브랜치(main)에 있어야 동작한다.
+
+인덱스를 다시 build하면 1번을 다시 한다. 실패하면 Actions 탭의 실행 기록을 본다.
+
 ### 보조 스크립트
 
 ```

@@ -18,3 +18,7 @@ index_test/
 .vscode/
 .idea/
 .DS_Store
+
+# Release 업로드용 인덱스 압축 파일, Actions 답변 임시 파일
+index.tar.gz
+answer.md
