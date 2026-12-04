@@ -18,9 +18,12 @@ import os
 import re
 import sys
 import traceback
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 import pdfrag
+from build_site import clip_names
 
 INDEX_DIR = Path(os.environ.get("PDFRAG_INDEX", "index"))
 MAX_QUESTION_CHARS = 2000
@@ -30,6 +33,7 @@ MAX_FIGURES = 10
 SHOW_SOURCES = 5          # 본문까지 보여 줄 관련 조항 수 (나머지 근거는 제목만)
 MAX_SOURCE_CHARS = 2500   # 조항 하나의 본문 길이 (넘으면 잘라서 원문 쪽 안내)
 MAX_COMMENT_CHARS = 60000 # 댓글 전체 길이 (넘으면 뒤쪽 조항부터 본문 생략)
+SHOW_FIGURE_IMAGES = 4    # 댓글에 이미지로 넣을 관련 그림 수 (나머지는 이름만)
 
 TITLE_RE = re.compile(r"^\s*\[ask\]\s*", re.IGNORECASE)
 COMMAND_RE = re.compile(r"^\s*/ask\s+", re.IGNORECASE)
@@ -301,26 +305,48 @@ def source_trail(chunk: dict) -> str:
     return " / ".join(x for x in parts + [last] if x)
 
 
-def source_entry(n: int, score: float, chunk: dict, with_body: bool = True) -> str:
+def site_file(site: str, folder: str, name: str) -> str:
+    return f"{site}{folder}/{urllib.parse.quote(name)}"
+
+
+def original_block(chunk: dict, site: str) -> str:
+    """Pages 사이트의 원문 PDF 링크와 조항 원문 이미지. 사이트가 없으면 빈 문자열."""
+    if not site:
+        return ""
+    page = chunk["page_start"]
+    pdf = site_file(site, "pdfs", chunk["source"]) + f"#page={page}"
+    out = [f'<a href="{hesc(pdf)}">원문 PDF p.{page} 열기</a>']
+    alt = hesc(f"{chunk.get('ref') or chunk.get('title', '')} 원문")
+    images = [site_file(site, "clips", name) for name in clip_names(chunk)]
+    if not images:  # 그림 조항: 그림 이미지가 곧 원문
+        images = [site_file(site, "figures", f["file"]) for f in chunk.get("figures", [])[:1]]
+    out += [f'<img src="{hesc(url)}" alt="{alt}">' for url in images]
+    return "\n\n".join(out)
+
+
+def source_entry(n: int, score: float, chunk: dict, with_body: bool = True,
+                 site: str = "") -> str:
     """접힌 조항 블록 하나. <summary> 뒤와 </details> 앞의 빈 줄이 있어야 안쪽 마크다운이 그려진다."""
     head = hesc(source_head(n, score, chunk))
+    original = original_block(chunk, site)
     if not with_body:
-        return f"<details>\n<summary>{head}</summary>\n\n*(댓글 길이 제한으로 본문 생략)*\n\n</details>"
+        body = original or "*(댓글 길이 제한으로 본문 생략)*"
+        return f"<details>\n<summary>{head}</summary>\n\n{body}\n\n</details>"
     trail = hesc(source_trail(chunk))
-    return (
-        f"<details>\n<summary>{head}</summary>\n\n"
-        f"<sub>{trail}</sub>\n\n{render_chunk(chunk)}\n\n</details>"
-    )
+    parts = [f"<sub>{trail}</sub>", original, "**추출 텍스트**" if original else "", render_chunk(chunk)]
+    body = "\n\n".join(p for p in parts if p)
+    return f"<details>\n<summary>{head}</summary>\n\n{body}\n\n</details>"
 
 
-def sources_block(hits: list[tuple[float, dict]], n_body: int | None = None) -> str:
+def sources_block(hits: list[tuple[float, dict]], n_body: int | None = None,
+                  site: str = "") -> str:
     """관련 조항 상위 SHOW_SOURCES 건은 본문까지 접어서, 나머지는 제목만.
     n_body 는 본문을 넣을 조항 수 (댓글 길이를 맞출 때 줄인다)."""
     shown = hits[:SHOW_SOURCES]
     n_body = len(shown) if n_body is None else n_body
     out = [f"**관련 조항 ({len(shown)})**"]
     out += [
-        source_entry(n, score, chunk, with_body=n <= n_body)
+        source_entry(n, score, chunk, with_body=n <= n_body, site=site)
         for n, (score, chunk) in enumerate(shown, start=1)
     ]
     rest = hits[SHOW_SOURCES:]
@@ -336,32 +362,41 @@ def sources_block(hits: list[tuple[float, dict]], n_body: int | None = None) -> 
     return "\n\n".join(out)
 
 
-def figures_block(hits: list[tuple[float, dict]]) -> str:
+def figures_block(hits: list[tuple[float, dict]], site: str = "") -> str:
     figs = pdfrag.hit_figures(hits)
     if not figs:
         return ""
+    shown = figs[:SHOW_FIGURE_IMAGES] if site else []
+    blocks = []
+    for fig in shown:
+        name = hesc(fig.get("caption") or fig["file"])
+        url = hesc(site_file(site, "figures", fig["file"]))
+        blocks.append(f'<img src="{url}" alt="{name}">\n\n<sub>{name}</sub>')
     items = []
-    for fig in figs[:MAX_FIGURES]:
+    for fig in figs[len(shown):MAX_FIGURES]:
         name = fig.get("caption") or fig["file"]
         page = FIG_PAGE_RE.search(fig["file"])
         where = f" (p.{page.group(1)})" if page else ""
         items.append(f"<li>{hesc(name)}{where}</li>")
     if len(figs) > MAX_FIGURES:
         items.append(f"<li>그 밖에 {len(figs) - MAX_FIGURES}건</li>")
+    if items:
+        blocks.append("<ul>\n" + "\n".join(items) + "\n</ul>")
+    note = "" if site else " (이름만 표시, 이미지는 원문이나 웹 화면에서 확인)"
     return (
-        f"<details>\n<summary>관련 그림 {len(figs)}건 (이름만 표시, 이미지는 원문이나 웹 화면에서 확인)</summary>\n"
-        "<ul>\n" + "\n".join(items) + "\n</ul>\n</details>"
+        f"<details>\n<summary>관련 그림 {len(figs)}건{note}</summary>\n\n"
+        + "\n\n".join(blocks) + "\n\n</details>"
     )
 
 
 def answer_comment(question: str, reply: str, hits: list[tuple[float, dict]],
-                   usage: pdfrag.Usage) -> str:
+                   usage: pdfrag.Usage, site: str = "") -> str:
     reply = reply.strip() or "답변이 비어 있습니다. 질문을 바꿔 다시 시도해 주세요."
     if len(reply) > MAX_ANSWER_CHARS:
         reply = reply[:MAX_ANSWER_CHARS] + "\n\n(답변이 길어 여기서 잘랐습니다.)"
     head = [quote_question(question), github_math(reply)]
     tail = [
-        figures_block(hits),
+        figures_block(hits, site),
         "---",
         f"<sub>{usage.report()} · 답변 모델 {html.escape(pdfrag.ANSWER_MODEL)}<br>"
         "자동 생성된 답변입니다. 수치, 수식, 조항 번호는 원문과 대조하세요.</sub>",
@@ -369,7 +404,7 @@ def answer_comment(question: str, reply: str, hits: list[tuple[float, dict]],
     # 댓글 한도(65,536자)를 넘지 않도록 뒤쪽 조항부터 본문을 뺀다.
     n_body = min(SHOW_SOURCES, len(hits))
     while True:
-        body = "\n\n".join(b for b in head + [sources_block(hits, n_body)] + tail if b)
+        body = "\n\n".join(b for b in head + [sources_block(hits, n_body, site)] + tail if b)
         if len(body) <= MAX_COMMENT_CHARS or n_body == 0:
             break
         n_body -= 1
@@ -399,6 +434,37 @@ def error_comment(question: str, message: str) -> str:
 # 실행
 # ---------------------------------------------------------------------------
 
+def site_base() -> str:
+    """Pages 사이트 주소. 저장소 변수 PAGES_URL 이 있으면 그것, 없으면 기본 주소."""
+    url = os.environ.get("PAGES_URL", "").strip()
+    if not url:
+        repo = os.environ.get("GITHUB_REPOSITORY", "")
+        if "/" not in repo:
+            return ""
+        owner, name = repo.split("/", 1)
+        host = f"{owner.lower()}.github.io"
+        url = f"https://{host}/" if name.lower() == host else f"https://{host}/{name}/"
+    return url if url.endswith("/") else url + "/"
+
+
+def site_for(hits: list[tuple[float, dict]]) -> str:
+    """사이트가 배포되어 있고 이 인덱스의 조항 이미지가 있으면 주소, 아니면 빈 문자열.
+    (사이트가 아직 없거나, 인덱스를 다시 만든 뒤 사이트를 다시 배포하지 않은 경우를 거른다.)"""
+    base = site_base()
+    if not base:
+        return ""
+    names = [n for _, chunk in hits[:SHOW_SOURCES] for n in clip_names(chunk)][:1]
+    probe = site_file(base, "clips", names[0]) if names else base + "data/config.json"
+    try:
+        req = urllib.request.Request(probe, method="HEAD")
+        with urllib.request.urlopen(req, timeout=10) as r:
+            ok = r.status == 200
+    except Exception as e:
+        print(f"Pages 사이트 확인 실패 ({probe}): {e}", file=sys.stderr)
+        ok = False
+    return base if ok else ""
+
+
 def make_answer(question: str) -> str:
     client = pdfrag.make_client()
     usage = pdfrag.Usage()
@@ -407,7 +473,7 @@ def make_answer(question: str) -> str:
     # pdfrag.answer 는 답변을 표준 출력으로 흘려보낸다. 실행 로그(stderr)로 돌린다.
     with contextlib.redirect_stdout(sys.stderr):
         reply = pdfrag.answer(client, question, hits, [], usage)
-    return answer_comment(question, reply, hits, usage)
+    return answer_comment(question, reply, hits, usage, site_for(hits))
 
 
 def main() -> int:

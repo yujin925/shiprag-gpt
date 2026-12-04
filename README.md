@@ -34,15 +34,24 @@ streamlit run app.py
 
 ### GitHub Issue 로 질문
 
-Issue 제목을 `[ask] 질문`으로 쓰거나, 댓글을 `/ask 질문`으로 쓰면 GitHub Actions가 답변을 댓글로 단다 (`.github/workflows/ask.yml`, `ask_issue.py`). 저장소 소유자, 조직 구성원, 콜래보레이터의 글에만 반응하고, 질문마다 따로 처리한다 (이전 대화 맥락 없음). 그림은 이름만 표시된다.
+Issue 제목을 `[ask] 질문`으로 쓰거나, 댓글을 `/ask 질문`으로 쓰면 GitHub Actions가 답변을 댓글로 단다 (`.github/workflows/ask.yml`, `ask_issue.py`). 저장소 소유자, 조직 구성원, 콜래보레이터의 글에만 반응하고, 질문마다 따로 처리한다 (이전 대화 맥락 없음). Pages 사이트가 배포되어 있으면 조항 원문 이미지와 그림도 댓글에 표시된다.
 
 준비 (한 번):
 
-1. `bash pack_index.sh` 로 `index.tar.gz`를 만들어 Release `index-data`에 올린다 (gh CLI가 있으면 자동 업로드).
+1. `bash pack_index.sh` 로 `index.tar.gz`를 만들어 원문 PDF와 함께 Release `index-data`에 올린다 (gh CLI가 있으면 자동 업로드).
 2. Settings > Secrets and variables > Actions 에 `OPENAI_API_KEY`를 등록한다.
 3. 워크플로 파일이 기본 브랜치(main)에 있어야 동작한다.
 
 인덱스를 다시 build하면 1번을 다시 한다. 실패하면 Actions 탭의 실행 기록을 본다.
+
+### GitHub Pages 웹 화면
+
+`site/`의 화면(웹 화면 app.py와 같은 기능)을 GitHub Pages로 배포한다 (`.github/workflows/pages.yml`, `build_site.py`). 서버가 없으므로 OpenAI API 키는 사용자가 화면에서 직접 입력하고, 키는 그 브라우저에서 OpenAI로만 보내진다. 사이트는 인터넷에 공개된다.
+
+- 근거마다 PDF에서 잘라 낸 조항 원문 이미지와 원문 PDF 링크를 보여 준다. Issue 답변 댓글도 같은 이미지를 쓴다.
+- 준비: Release `index-data`에 `index.tar.gz`와 원문 PDF를 올리고 (`bash pack_index.sh`), Settings > Pages > Source를 GitHub Actions로 둔다.
+- 인덱스나 PDF를 다시 올린 뒤에는 Actions > pages > Run workflow로 사이트를 다시 만든다 (약 10분).
+- 로컬 확인: `python build_site.py --out _site` 후 `python -m http.server -d _site 8000`.
 
 ### 보조 스크립트
 

@@ -22,3 +22,6 @@ index_test/
 # Release 업로드용 인덱스 압축 파일, Actions 답변 임시 파일
 index.tar.gz
 answer.md
+
+# Pages 사이트 빌드 결과 (build_site.py)
+_site/

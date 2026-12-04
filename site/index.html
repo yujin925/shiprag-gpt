@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF 문답</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css"
+      integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
+<link rel="stylesheet" href="style.css">
+<script defer src="https://cdn.jsdelivr.net/npm/marked@18.4.0/lib/marked.umd.js"
+        integrity="sha384-q0Ed2cIgG59L08dbSZaVh5GSCi24H034ZHkNOQP6BLSNbmwkJR1wgtdzhmCWOcQy" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"
+        integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js"
+        integrity="sha384-0wW2WsM7JTc/TTsxe+kNSzU+dvZH64ADzDeTAofsegjyZ0zHFqR13c2PNlRYidAV" crossorigin="anonymous"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<aside id="sidebar">
+  <h2>설정</h2>
+
+  <section>
+    <label for="key-input" class="field-label">OpenAI API 키</label>
+    <div class="row">
+      <input id="key-input" type="password" placeholder="sk-..." autocomplete="off" spellcheck="false">
+      <button id="key-apply" type="button">적용</button>
+    </div>
+    <label class="check"><input id="key-remember" type="checkbox"> 이 브라우저에 저장</label>
+    <p id="key-state" class="muted"></p>
+    <p class="muted small">키는 이 브라우저에서 OpenAI로만 보내고, 이 사이트로는 보내지 않습니다.
+      공용 PC에서는 저장하지 마세요.</p>
+    <button id="key-clear" type="button" class="link">키 지우기</button>
+  </section>
+
+  <section>
+    <label for="topk" class="field-label">사용할 근거 수 <span id="topk-value"></span></label>
+    <input id="topk" type="range" min="1" max="20">
+    <label class="check"><input id="search-only" type="checkbox"> 검색만 하기 (GPT 답변 없음)</label>
+    <button id="clear-chat" type="button" class="wide">대화 지우기</button>
+  </section>
+
+  <section>
+    <h3>인덱스</h3>
+    <p id="index-info" class="muted">불러오는 중</p>
+    <details>
+      <summary class="muted">문서 목록</summary>
+      <ul id="file-list" class="muted small"></ul>
+    </details>
+  </section>
+
+  <section>
+    <h3>이 세션의 토큰 사용량</h3>
+    <p id="usage" class="muted"></p>
+  </section>
+</aside>
+
+<main>
+  <h1>PDF 문답</h1>
+  <div id="loading">
+    <p id="loading-text">인덱스를 불러오는 중</p>
+    <progress id="loading-bar" max="1" value="0"></progress>
+  </div>
+  <div id="messages"></div>
+  <form id="ask-form">
+    <textarea id="question" rows="2" placeholder="질문을 입력하세요 (Enter 보내기, Shift+Enter 줄바꿈)" disabled></textarea>
+    <button id="send" type="submit" disabled>보내기</button>
+  </form>
+</main>
+</body>
+</html>

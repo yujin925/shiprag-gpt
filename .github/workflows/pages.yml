@@ -1,0 +1,71 @@
+# 웹 화면(site/)과 인덱스로 GitHub Pages 사이트를 만들어 배포한다.
+# 준비물: Release "index-data" 의 index.tar.gz 와 원문 PDF,
+#         Settings > Pages > Build and deployment > Source 를 "GitHub Actions" 로 설정
+# 인덱스나 PDF 를 다시 올린 뒤에는 Actions 탭에서 이 워크플로를 직접 실행한다 (Run workflow).
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - build_site.py
+      - pdfrag.py
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install packages
+        run: |
+          grep -v -i '^streamlit' requirements.txt > "$RUNNER_TEMP/requirements.txt"
+          pip install -r "$RUNNER_TEMP/requirements.txt"
+
+      - name: Download index and PDFs
+        run: |
+          gh release download index-data --pattern index.tar.gz --pattern '*.pdf' --dir "$RUNNER_TEMP/dl"
+          tar -xzf "$RUNNER_TEMP/dl/index.tar.gz"
+          mkdir -p pdfs
+          mv "$RUNNER_TEMP"/dl/*.pdf pdfs/
+          ls -la pdfs
+
+      - name: Build site
+        run: python build_site.py --index index --pdfs pdfs --out _site
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

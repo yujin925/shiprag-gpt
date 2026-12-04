@@ -39,6 +39,8 @@ jobs:
       ISSUE_NUMBER: ${{ github.event.issue.number }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       ANSWER_FILE: answer.md
+      # 조항 원문 이미지를 가져올 Pages 주소. 비워 두면 https://<소유자>.github.io/<저장소>/
+      PAGES_URL: ${{ vars.PAGES_URL }}
     steps:
       - uses: actions/checkout@v5
 
